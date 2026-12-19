@@ -3,6 +3,7 @@ using KnowledgeAssistant.Infrastructure.AI;
 using OpenAI.Chat;
 using System.ClientModel;
 using OpenAI;
+using OpenAI.Embeddings;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -46,6 +47,29 @@ switch (aiProvider.ToLowerInvariant())
             });
 
             builder.Services.AddScoped<IChatService, AzureOpenAIChatService>();
+
+
+            var embeddingDeploymentName =
+                builder.Configuration["AzureOpenAI:EmbeddingDeploymentName"]
+                ?? throw new InvalidOperationException(
+                    "Azure OpenAI embedding deployment name is not configured.");
+
+            builder.Services.AddSingleton<EmbeddingClient>(_ =>
+            {
+                var options = new OpenAIClientOptions
+                {
+                    Endpoint = new Uri(
+                        $"{endpoint.TrimEnd('/')}/openai/v1/")
+                };
+
+                var client = new OpenAIClient(
+                    new ApiKeyCredential(apiKey),
+                    options);
+
+                return client.GetEmbeddingClient(embeddingDeploymentName);
+            });
+
+            builder.Services.AddScoped<IEmbeddingService, AzureOpenAIEmbeddingService>();
 
             break;
         }
